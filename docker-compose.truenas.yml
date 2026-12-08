@@ -6,8 +6,8 @@
 services:
   gluetun:
     container_name: gluetun
-    image: qmcgaw/gluetun:latest
-    pull_policy: always
+    image: qmcgaw/gluetun:v3.41.3
+    pull_policy: missing
     restart: unless-stopped
     cap_add:
       - NET_ADMIN
@@ -18,9 +18,10 @@ services:
       VPN_TYPE: wireguard
       WIREGUARD_ADDRESSES: 10.2.0.2/32
       SERVER_COUNTRIES: United States
+      PORT_FORWARD_ONLY: "on"
       VPN_PORT_FORWARDING: "on"
       VPN_PORT_FORWARDING_PROVIDER: protonvpn
-      FIREWALL_OUTBOUND_SUBNETS: 192.168.68.0/24
+      FIREWALL_OUTBOUND_SUBNETS: 192.168.1.0/24
       FIREWALL_INPUT_PORTS: "30024"
       # --- secret injected by Infisical ---
       WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY}
@@ -40,6 +41,7 @@ services:
     container_name: qbittorrent
     image: linuxserver/qbittorrent:latest
     restart: unless-stopped
+    stop_grace_period: 2m
     network_mode: container:gluetun
     depends_on:
       gluetun:
@@ -71,8 +73,8 @@ services:
 
   port-sync:
     container_name: qbittorrent-port-sync
-    image: ghcr.io/killakam3084/port-sync:latest
-    pull_policy: always
+    image: ghcr.io/killakam3084/port-sync:0.1.3
+    pull_policy: missing
     restart: unless-stopped
     network_mode: container:gluetun
     depends_on:

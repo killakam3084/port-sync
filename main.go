@@ -15,11 +15,11 @@ import (
 )
 
 type Config struct {
-	QBittorrentURL  string
-	Username        string
-	Password        string
-	PortFile        string
-	CheckInterval   time.Duration
+	QBittorrentURL string
+	Username       string
+	Password       string
+	PortFile       string
+	CheckInterval  time.Duration
 }
 
 type QBittorrentClient struct {
@@ -37,16 +37,16 @@ func loadConfig() (*Config, error) {
 	if password == "" {
 		return nil, fmt.Errorf("QBITTORRENT_PASSWORD environment variable is required")
 	}
-	
+
 	portFile := getEnv("PORT_FILE", "/tmp/gluetun/forwarded_port")
 	checkInterval := getEnvInt("CHECK_INTERVAL", 30)
 
 	return &Config{
-		QBittorrentURL:  qbURL,
-		Username:        username,
-		Password:        password,
-		PortFile:        portFile,
-		CheckInterval:   time.Duration(checkInterval) * time.Second,
+		QBittorrentURL: qbURL,
+		Username:       username,
+		Password:       password,
+		PortFile:       portFile,
+		CheckInterval:  time.Duration(checkInterval) * time.Second,
 	}, nil
 }
 
@@ -85,7 +85,7 @@ func NewQBittorrentClient(baseURL, username, password string) (*QBittorrentClien
 
 func (c *QBittorrentClient) Login() error {
 	loginURL := fmt.Sprintf("%s/api/v2/auth/login", c.baseURL)
-	
+
 	data := url.Values{}
 	data.Set("username", c.username)
 	data.Set("password", c.password)
@@ -112,7 +112,7 @@ func (c *QBittorrentClient) Login() error {
 
 func (c *QBittorrentClient) GetListeningPort() (int, error) {
 	prefsURL := fmt.Sprintf("%s/api/v2/app/preferences", c.baseURL)
-	
+
 	resp, err := c.httpClient.Get(prefsURL)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get preferences: %w", err)
@@ -142,11 +142,11 @@ func (c *QBittorrentClient) GetListeningPort() (int, error) {
 
 func (c *QBittorrentClient) SetListeningPort(port int) error {
 	setPrefsURL := fmt.Sprintf("%s/api/v2/app/setPreferences", c.baseURL)
-	
+
 	prefs := map[string]interface{}{
 		"listen_port": port,
 	}
-	
+
 	prefsJSON, err := json.Marshal(prefs)
 	if err != nil {
 		return fmt.Errorf("failed to marshal preferences: %w", err)
@@ -240,34 +240,24 @@ func main() {
 	}
 	log.Println("Port file found, starting sync loop...")
 
-	var lastPort int
-
 	ticker := time.NewTicker(config.CheckInterval)
 	defer ticker.Stop()
 
 	// Do initial sync immediately
-	syncPort(client, config.PortFile, &lastPort)
+	syncPort(client, config.PortFile)
 
 	for range ticker.C {
-		syncPort(client, config.PortFile, &lastPort)
+		syncPort(client, config.PortFile)
 	}
 }
 
-func syncPort(client *QBittorrentClient, portFile string, lastPort *int) {
+func syncPort(client *QBittorrentClient, portFile string) {
 	// Read port from file
 	filePort, err := readPortFile(portFile)
 	if err != nil {
 		log.Printf("Error reading port file: %v", err)
 		return
 	}
-
-	// Check if port has changed
-	if filePort == *lastPort {
-		log.Printf("Port unchanged: %d", filePort)
-		return
-	}
-
-	log.Printf("Port changed from %d to %d, updating qBittorrent...", *lastPort, filePort)
 
 	// Get current port from qBittorrent
 	currentPort, err := client.GetListeningPort()
@@ -315,6 +305,4 @@ func syncPort(client *QBittorrentClient, portFile string, lastPort *int) {
 	} else {
 		log.Printf("qBittorrent already configured with correct port: %d", filePort)
 	}
-
-	*lastPort = filePort
 }
